@@ -14,10 +14,14 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Check structure
+      - name: Extract project files
         run: |
-          echo "=== Files in workspace ==="
           ls -la
+          if [ -f "atmem-app.zip" ]; then
+            unzip -o atmem-app.zip
+            echo "Extracted successfully"
+            ls -la
+          fi
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -26,22 +30,19 @@ jobs:
 
       - name: Install dependencies
         run: |
-          if [ -f "package.json" ]; then
-            npm install
-          elif [ -f "atmem/package.json" ]; then
+          if [ -d "atmem" ]; then
             cd atmem && npm install
           else
-            echo "ERROR: package.json not found!"
-            ls -la
-            exit 1
+            npm install
           fi
 
       - name: Prebuild Android
         run: |
-          cd_dir="."
-          [ -d "atmem" ] && cd_dir="atmem"
-          cd $cd_dir
-          npx expo prebuild --platform android --clean
+          if [ -d "atmem" ]; then
+            cd atmem && npx expo prebuild --platform android --clean
+          else
+            npx expo prebuild --platform android --clean
+          fi
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
 
