@@ -14,16 +14,42 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
+      - name: Show directory structure
+        run: |
+          echo "=== Current directory ==="
+          pwd
+          ls -la
+          echo ""
+          echo "=== Looking for package.json ==="
+          find . -name "package.json" -type f 2>/dev/null
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: '20'
 
+      - name: Find and move to project directory
+        id: find-project
+        run: |
+          PACKAGE_JSON=$(find . -name "package.json" -type f | head -n 1)
+          if [ -n "$PACKAGE_JSON" ]; then
+            PROJECT_DIR=$(dirname "$PACKAGE_JSON")
+            echo "Found package.json at: $PACKAGE_JSON"
+            echo "project_dir=$PROJECT_DIR" >> $GITHUB_OUTPUT
+          else
+            echo "package.json not found!"
+            exit 1
+          fi
+
       - name: Install dependencies
-        run: npm install
+        run: |
+          cd ${{ steps.find-project.outputs.project_dir }}
+          npm install
 
       - name: Prebuild Android
-        run: npx expo prebuild --platform android --clean
+        run: |
+          cd ${{ steps.find-project.outputs.project_dir }}
+          npx expo prebuild --platform android --clean
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
 
@@ -34,7 +60,7 @@ jobs:
 
       - name: Build Release APK
         run: |
-          cd android
+          cd ${{ steps.find-project.outputs.project_dir }}/android
           ./gradlew assembleRelease
         env:
           JAVA_HOME: /usr/lib/jvm/java-17-openjdk-amd64
@@ -43,5 +69,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: atmem-apk
-          path: android/app/build/outputs/apk/release/app-release.apk
+          path: ${{ steps.find-project.outputs.project_dir }}/android/app/build/outputs/apk/release/app-release.apk
           retention-days: 30
